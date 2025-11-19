@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Elemental Bond: Rise of the 7</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>Elemental Bond: Rise of the 7</h1>
+  </header>
+
+  <main>
+    <section id="player-select">
+      <h2>Player 1</h2>
+      <select id="player1Select"></select>
+      <div id="player1Stats"></div>
+    </section>
+
+    <section id="player-select">
+      <h2>Player 2</h2>
+      <select id="player2Select"></select>
+      <div id="player2Stats"></div>
+    </section>
+
+    <section id="battle-controls">
+      <button id="startBattle">Start Battle</button>
+      <button id="triggerCutscene">Awaken Fifth Powers</button>
+      <button id="remixMode">Remix Mode</button>
+    </section>
+
+    <section id="battle-arena">
+      <h2>Battle Arena</h2>
+      <div id="arena"></div>
+      <div id="healthBars">
+        <div>Player 1 HP: <progress id="p1HP" value="100" max="100"></progress></div>
+        <div>Player 2 HP: <progress id="p2HP" value="100" max="100"></progress></div>
+      </div>
+      <div id="battleLog"></div>
+    </section>
+
+    <section id="hero-cards">
+      <h2>Hero Cards</h2>
+      <div id="heroCardPreview"></div>
+    </section>
+  </main>
+
+  <audio id="fusionSound" src="https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg"></audio>
+  <audio id="cutsceneSound" src="https://actions.google.com/sounds/v1/cartoon/slide_whistle_to_drum_hit.ogg"></audio>
+
+  <script src="game.js"></script>
+</body>
+</html>
+/* style.css */
+body {
+  font-family: 'Orbitron', sans-serif;
+  background: linear-gradient(to bottom, #111, #222);
+  color: #fff;
+  padding: 20px;
+  margin: 0;
+}
+header h1 {
+  text-align: center;
+  font-size: 2.5em;
+  color: #00f0ff;
+  margin-bottom: 10px;
+}
+section {
+  margin: 20px 0;
+  padding: 15px;
+  background: #333;
+  border-radius: 10px;
+  box-shadow: 0 0 10px #00f0ff33;
+}
+button {
+  background: #00f0ff;
+  color: #000;
+  padding: 10px 15px;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  margin: 5px;
+  font-weight: bold;
+  transition: transform 0.2s ease;
+}
+button:hover {
+  transform: scale(1.05);
+}
+progress {
+  width: 100%;
+  height: 20px;
+  appearance: none;
+}
+progress::-webkit-progress-bar {
+  background-color: #222;
+  border-radius: 10px;
+}
+progress::-webkit-progress-value {
+  background-color: #00f0ff;
+  border-radius: 10px;
+}
+.awakened {
+  animation: awaken 1s ease-in-out infinite alternate;
+  color: #ff0;
+}
+@keyframes awaken {
+  0% { transform: scale(1); opacity: 0.5; }
+  100% { transform: scale(1.1); opacity: 1; }
+}
+#heroCardPreview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+#heroCardPreview div {
+  flex: 1 1 45%;
+  padding: 10px;
+  background: #222;
+  border-left: 5px solid #00f0ff;
+  border-radius: 5px;
+  box-shadow: 0 0 5px #00f0ff55;
+}
+select {
+  padding: 5px;
+  font-size: 1em;
+  margin-top: 5px;
+  background: #222;
+  color: #00f0ff;
+  border: 1px solid #00f0ff;
+  border-radius: 5px;
+}
+// game.js
+const elementalKids = {
+  Kehz: { powers: ["Earth", "Metal", "Chaos", "Lightning"], fifthPower: "Gravity", signatureMove: "Stormcore Slam", arena: "Ironclad Rift", awakened: false },
+  Azah: { powers: ["Darkness", "Void", "Poison", "Spirit"], fifthPower: "Decay", signatureMove: "Phantom Drain", arena: "Abyss Hollow", awakened: false },
+  Kelo: { powers: ["Fire", "Blood", "Order", "Time"], fifthPower: "Sunlight", signatureMove: "Judgment Burn", arena: "Chronoforge Vault", awakened: false },
+  Kodi: { powers: ["Sand", "Crystal", "Space", "Plasma"], fifthPower: "Mirror", signatureMove: "Nova Shardfall", arena: "Shatterdune Basin", awakened: false },
+  Kira: { powers: ["Steam", "Magma", "Dream", "Ice"], fifthPower: "Moonlight", signatureMove: "Dreameruption", arena: "Volcanveil Crater", awakened: false },
+  Zola: { powers: ["Wood", "Plant", "Water", "Sound"], fifthPower: "Emotion", signatureMove: "Harmony Bloom", arena: "Bloomchime Grove", awakened: false },
+  Dike: { powers: ["Wind", "Animal", "Gravity", "Ember"], fifthPower: "Pulse", signatureMove: "Corehowl Cyclone", arena: "Skycore Spire", awakened: false }
+};
+
+const p1Select = document.getElementById("player1Select");
+const p2Select = document.getElementById("player2Select");
+const p1HP = document.getElementById("p1HP");
+const p2HP = document.getElementById("p2HP");
+const battleLog = document.getElementById("battleLog");
+const arena = document.getElementById("arena");
+const fusionSound = document.getElementById("fusionSound");
+const cutsceneSound = document.getElementById("cutsceneSound");
+const heroCardPreview = document.getElementById("heroCardPreview");
+
+function populateDropdowns() {
+  for (let name in elementalKids) {
+    p1Select.add(new Option(name, name));
+    p2Select.add(new Option(name, name));
+  }
+}
+
+function startBattle() {
+  const p1 = elementalKids[p1Select.value];
+  const p2 = elementalKids[p2Select.value];
+  p1HP.value = 100;
+  p2HP.value = 100;
+  arena.textContent = `${p1.arena} vs ${p2.arena}`;
+  battleLog.innerHTML = `${p1Select.value} uses <strong>${p1.signatureMove}</strong>!<br>${p2Select.value} counters with <strong>${p2.signatureMove}</strong>!`;
+  fusionSound.play();
+  p1HP.value -= Math.floor(Math.random() * 30);
+  p2HP.value -= Math.floor(Math.random() * 30);
+}
+
+function triggerCutscene() {
+  const p1 = elementalKids[p1Select.value];
+  const p2 = elementalKids[p2Select.value];
+  p1.awakened = true;
+  p2.awakened = true;
+  cutsceneSound.play();
+  battleLog.innerHTML = `${p1Select.value} awakens their fifth power: <strong>${p1.fifthPower}</strong>!<br>${p2Select.value} awakens their fifth power: <strong>${p2.fifthPower}</strong>!`;
+  document.getElementById("player1Stats").classList.add("awakened");
+  document.getElementById("player2Stats").classList.add("awakened");
+  showHeroCards(p1Select.value, p2Select.value);
+}
+
+function showHeroCards(hero1, hero2) {
+  const h1 = elementalKids[hero1];
+  const h2 = elementalKids[hero2];
+  heroCardPreview.innerHTML = `
+    <div><strong>${hero1}</strong><br>Powers: ${h1.powers.join(", ")}<br>Fifth: ${h1.fifthPower}</div>
+    <div><strong>${hero2}</strong><br>Powers: ${h2.powers.join(", ")}<br>Fifth: ${h2.fifthPower}</div>
+  `;
+}
+
+function remixMode() {
+  const name = prompt("Enter your custom hero name:");
+  const powers = prompt("Choose 4 powers (comma-separated):").split(",").map(p => p.trim());
+  if (powers.length !== 4) return alert("You must choose exactly 4 powers.");
+  const fusionCombos = {};
+  for (let i = 0; i < powers.length; i++) {
+    for (let j = i + 1; j < powers.length; j++) {
+      fusionCombos[`${powers[i]}+${powers[j]}`] = `${powers[i].slice(0, 3)}${powers[j].slice(0, 3)}Fusion`;
+    }
+  }
+  battleLog.innerHTML = `<strong>${name}</strong> created with powers: ${powers.join(", ")}<br>Fusion Combos: ${Object.values(fusionCombos).join(", ")}`;
+}
+
+document.getElementById("startBattle").onclick = startBattle;
+document.getElementById("triggerCutscene").onclick = triggerCutscene;
+document.getElementById("remixMode").onclick = remixMode;
+
+populateDropdowns();
+// Multiplayer-ready structure (local 2-player, scalable to 7-player online)
+const gameState = {
+  players: [],
+  maxPlayers: 7,
+  activeArena: null
+};
+
+function addPlayer(name) {
+  if (gameState.players.length >= gameState.maxPlayers) {
+    alert("Server full: 7 players max.");
+    return;
+  }
+  const hero = elementalKids[name];
+  gameState.players.push({
+    name,
+    powers: hero.powers,
+    fifthPower: hero.fifthPower,
+    signatureMove: hero.signatureMove,
+    arena: hero.arena,
+    hp: 100,
+    awakened: false
+  });
+  updateArena();
+}
+
+function updateArena() {
+  const arenas = gameState.players.map(p => p.arena);
+  gameState.activeArena = arenas.join(" vs ");
+  arena.textContent = gameState.activeArena;
+}
+
+// Save/load system
+function saveGame() {
+  localStorage.setItem("elementalBondSave", JSON.stringify(gameState));
+  alert("Game saved!");
+}
+
+function loadGame() {
+  const saved = localStorage.getItem("elementalBondSave");
+  if (saved) {
+    gameState.players = JSON.parse(saved).players;
+    updateArena();
+    battleLog.innerHTML = "Game loaded. Players: " + gameState.players.map(p => p.name).join(", ");
+  } else {
+    alert("No saved game found.");
+  }
+}
+
+// Keyboard support
+document.addEventListener("keydown", (e) => {
+  if (e.key === "b") startBattle();
+  if (e.key === "a") triggerCutscene();
+  if (e.key === "r") remixMode();
+  if (e.key === "s") saveGame();
+  if (e.key === "l") loadGame();
+});
+
+// Touch support (basic)
+document.body.addEventListener("touchstart", () => {
+  document.body.style.background = "#000"; // Flash effect
+  setTimeout(() => document.body.style.background = "", 100);
+});
+// 🔥 Villain Expansion Pack
+const villains = {
+  Fracture: {
+    powers: ["Void", "Chaos"],
+    merged: "Nullquake",
+    arena: "Riftspire Core",
+    signatureMove: "Collapse Pulse",
+    taunts: [
+      "You can't hold what’s already broken.",
+      "I am the end of unity.",
+      "Your bond is brittle."
+    ],
+    minions: ["Nulllings", "Echo Wisps"]
+  },
+  Ashthorn: {
+    powers: ["Fire", "Plant"],
+    merged: "Scorchbloom",
+    arena: "Emberroot Grove",
+    signatureMove: "Burning Vines",
+    taunts: [
+      "Nature burns with me.",
+      "You’ll choke on ash and roots.",
+      "I bloom in fire."
+    ],
+    minions: ["Ashmites", "Blightroots"]
+  },
+  Frostvenom: {
+    powers: ["Ice", "Poison"],
+    merged: "Cryotoxin",
+    arena: "Venom Glacier",
+    signatureMove: "Toxic Blizzard",
+    taunts: [
+      "Frozen breath, venom death.",
+      "You’ll shiver and rot.",
+      "My chill is fatal."
+    ],
+    minions: ["Frostlings", "Blightroots"]
+  }
+};
+
+// 🧟 Minion Definitions
+const minions = {
+  Nulllings: { type: "Void", trait: "Randomly swaps targets", hp: 30 },
+  EchoWisps: { type: "Sound", trait: "Cancels one ability/turn", hp: 20 },
+  Ashmites: { type: "Fire", trait: "Leaves burning trail", hp: 25 },
+  Blightroots: { type: "Poison", trait: "Heals boss on hit", hp: 35 },
+  Frostlings: { type: "Ice", trait: "Reduces speed over time", hp: 28 }
+};
+
+// 🧠 Villain AI Turn
+function villainTurn(villainName) {
+  const v = villains[villainName];
+  if (!v) return;
+  const taunt = v.taunts[Math.floor(Math.random() * v.taunts.length)];
+  const damage = Math.floor(Math.random() * 40) + 10;
+  battleLog.innerHTML += `<br><strong>${villainName}</strong>: "${taunt}"<br>Deals ${damage} damage to all players!`;
+  p1HP.value = Math.max(0, p1HP.value - damage);
+  p2HP.value = Math.max(0, p2HP.value - damage);
+  summonMinions(villainName);
+}
+
+// 🧬 Minion Summoning
+function summonMinions(villainName) {
+  const v = villains[villainName];
+  if (!v || !v.minions) return;
+  battleLog.innerHTML += `<br><strong>${villainName}</strong> summons minions: ${v.minions.join(", ")}`;
+  v.minions.forEach(name => {
+    const m = minions[name];
+    battleLog.innerHTML += `<br>🧟 ${name} (${m.type}) - ${m.trait}`;
+  });
+}
+
+// 🌋 Arena Hazards
+const arenaHazards = {
+  "Ironclad Rift": "Metal spikes erupt randomly!",
+  "Abyss Hollow": "Poison mist clouds the field!",
+  "Chronoforge Vault": "Time pulses distort movement!",
+  "Shatterdune Basin": "Crystal shards rain from above!",
+  "Volcanveil Crater": "Magma bursts from the ground!",
+  "Bloomchime Grove": "Vines entangle your limbs!",
+  "Skycore Spire": "Gravity surges throw you off balance!",
+  "Riftspire Core": "Reality fractures beneath your feet!",
+  "Emberroot Grove": "Ash and roots twist the terrain!",
+  "Venom Glacier": "Toxic frost creeps across the ground!"
+};
+
+function triggerHazard(arenaName) {
+  const hazard = arenaHazards[arenaName];
+  if (hazard) {
+    battleLog.innerHTML += `<br><em>Hazard:</em> ${hazard}`;
+    const hazardDamage = Math.floor(Math.random() * 20);
+    p1HP.value = Math.max(0, p1HP.value - hazardDamage);
+    p2HP.value = Math.max(0, p2HP.value - hazardDamage);
+  }
+}
+
+// 🎬 Story Cutscenes
+function playCutscene(sceneName) {
+  const scenes = {
+    awakening: [
+      "The sky fractures.",
+      "Each kid feels their bond pulse.",
+      "A fifth power surges from within.",
+      "The Fracture watches… and smiles."
+    ],
+    finalBattle: [
+      "The seven stand united.",
+      "The Fracture unleashes chaos.",
+      "Fusion forms ignite.",
+      "The elemental bond holds strong."
+    ],
+    villainIntro: [
+      "A shadow emerges from the rift.",
+      "Minions crawl from the cracks.",
+      "The villain speaks: 'Your unity ends here.'"
+    ]
+  };
+  const script = scenes[sceneName];
+  if (script) {
+    let i = 0;
+    const interval = setInterval(() => {
+      if (i < script.length) {
+        battleLog.innerHTML += `<br><em>${script[i]}</em>`;
+        i++;
+      } else {
+        clearInterval(interval);
+      }
+    }, 1500);
+  }
+}
+npm install --global @ionic/cli
+ionic start elemental-bond blank --type=angular
+cd elemental-bond
+npm install @capacitor/core @capacitor/cli
+npx cap init
+npx cap add android
+npx cap add ios
+npx cap open android
+npx cap open ios
+npm init -y
+npm install express socket.io
+const express = require("express");
+const app = express();
+const http = require("http").createServer(app);
+const io = require("socket.io")(http);
+
+let rooms = {};
+
+io.on("connection", (socket) => {
+  socket.on("joinRoom", (roomId, playerName) => {
+    if (!rooms[roomId]) rooms[roomId] = [];
+    if (rooms[roomId].length >= 7) return socket.emit("roomFull");
+    rooms[roomId].push({ id: socket.id, name: playerName });
+    socket.join(roomId);
+    io.to(roomId).emit("updatePlayers", rooms[roomId]);
+  });
+
+  socket.on("playerMove", (roomId, move) => {
+    socket.to(roomId).emit("enemyMove", move);
+  });
+
+  socket.on("disconnect", () => {
+    for (let roomId in rooms) {
+      rooms[roomId] = rooms[roomId].filter(p => p.id !== socket.id);
+      io.to(roomId).emit("updatePlayers", rooms[roomId]);
+    }
+  });
+});
+
+http.listen(3000, () => console.log("Server running on port 3000"));
+<script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+<script>
+  const socket = io("http://localhost:3000"); // Replace with your server URL
+
+  function joinMultiplayerRoom(roomId, playerName) {
+    socket.emit("joinRoom", roomId, playerName);
+  }
+
+  socket.on("updatePlayers", (players) => {
+    battleLog.innerHTML += `<br>Players in room: ${players.map(p => p.name).join(", ")}`;
+  });
+
+  socket.on("enemyMove", (move) => {
+    battleLog.innerHTML += `<br>Enemy used: ${move}`;
+  });
+</script>
